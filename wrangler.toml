@@ -1,0 +1,11 @@
+name = "course-tracker"
+main = "src/worker.js"
+compatibility_date = "2026-08-01"
+
+[assets]
+directory = "./public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "course-tracker-db"
+database_id = "5f44bfb8-d24e-42ce-b885-881067f0e1e1"

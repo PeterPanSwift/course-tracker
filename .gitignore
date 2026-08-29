@@ -1,0 +1,5 @@
+node_modules/
+.wrangler/
+.edit-token.txt
+.DS_Store
+.dev.vars
