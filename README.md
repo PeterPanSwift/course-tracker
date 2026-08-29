@@ -21,6 +21,10 @@ Deployed on **Cloudflare Workers** with data stored in **D1**.
 - **Optimistic locking** — concurrent edits are detected (HTTP 409) instead of silently overwritten.
 - Aurora-and-snow arctic theme with full light/dark mode support.
 
+### Creating a course
+
+<img src="docs/screenshot-add-course.png" width="420" alt="Add-course dialog: pick weekly or per-session mode, first class date, and number of weeks">
+
 ### Architecture
 
 | Piece | Role |
@@ -62,6 +66,10 @@ wrangler d1 execute course-tracker-db --remote --command "SELECT version, update
 - **檢視模式**：網址加上 `?view` 即為唯讀介面，適合分享給學生。
 - **樂觀鎖**：兩邊同時編輯會偵測衝突（HTTP 409），不會互相蓋掉。
 - 極光配雪花的北極主題，完整支援深色／淺色模式。
+
+### 新增課程
+
+<img src="docs/screenshot-add-course.png" width="420" alt="新增課程視窗：選擇每週上課或逐堂記錄、第一堂日期與總週數">
 
 ### 架構
 
