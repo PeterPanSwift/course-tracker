@@ -600,7 +600,7 @@ body::after {
     if (loaded) animPlayed = true;
     var h = '<div class="wrap">';
     h += '<header class="masthead"><div class="masthead-copy"><h1>彼得潘的教學進度</h1>' +
-      '<p class="masthead-sub">大學課程、補習班、一對一家教、企業內訓 — 每一堂教到哪，都記在這裡。</p></div>' +
+      '<p class="masthead-sub">大學課程、補習班、一對一家教、企業內訓、社團 — 每一堂教到哪，都記在這裡。</p></div>' +
       '<img class="fox-hero" src="' + FOX + '" alt="北極狐小助教"></header>';
 
     if (!loaded) {
@@ -636,7 +636,7 @@ body::after {
       h += '<div class="card"><div class="empty-state">' +
         '<img src="' + FOX + '" alt="北極狐小助教">' +
         '<h2>還沒有課程</h2>' +
-        '<p>大學課程、補習班、家教、企業內訓都可以 — 新增第一門課，開始記錄教學進度。</p>' +
+        '<p>大學課程、補習班、家教、企業內訓、社團都可以 — 新增第一門課，開始記錄教學進度。</p>' +
         (readOnly ? '' : '<button class="btn primary" data-action="add-course">＋ 新增課程</button>') +
         '</div></div></div>';
       app.innerHTML = h;
@@ -795,7 +795,7 @@ body::after {
       '<div class="field"><label for="f-name">課程名稱</label>' +
       '<input id="f-name" type="text" placeholder="例如：台大 iOS App 程式設計" value="' + esc(editing ? editing.name : '') + '"></div>' +
       '<div class="field"><label for="f-term">標籤（選填）</label>' +
-      '<input id="f-term" type="text" placeholder="例如：115-1、補習班、家教、企業內訓" value="' + esc(editing ? editing.term : '') + '"></div>' +
+      '<input id="f-term" type="text" placeholder="例如：115-1、補習班、家教、企業內訓、社團" value="' + esc(editing ? editing.term : '') + '"></div>' +
       '<div class="field"><label>上課方式</label><div class="mode-pick">' +
       '<label><input type="radio" name="f-mode" value="weekly"' + (mode === 'weekly' ? ' checked' : '') + '><span>每週上課<span class="mode-desc">大學學期課 — 選第一堂日期，固定每週同一天上課，自動標出本週</span></span></label>' +
       '<label><input type="radio" name="f-mode" value="session"' + (mode === 'session' ? ' checked' : '') + '><span>逐堂記錄<span class="mode-desc">一對一家教、企業內訓 — 每上一堂記一筆，日期自己選</span></span></label>' +
