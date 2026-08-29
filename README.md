@@ -33,7 +33,11 @@ Deployed on **Cloudflare Workers** with data stored in **D1**.
 | `src/worker.js` | Worker API — `GET /api/state` reads, `PUT /api/state` writes with a `baseVersion` optimistic lock |
 | Cloudflare D1 | Single-row table `app_state(id=1, data, version, updated_at)` holding the whole state as JSON |
 
-There is no app-level password; access is controlled by Cloudflare Access on the workers.dev domain. If you disable Access, anyone with the URL can edit — add your own auth first.
+### Deployment & access control
+
+The site is deployed to **Cloudflare Workers**. Access is locked down with **Cloudflare Zero Trust** using a **One-time PIN** policy, so only the owner's email can sign in and open the site. Setup walkthrough (Medium article): https://medium.com/p/c2a900a1c699
+
+There is no app-level password; Zero Trust is the only gate. If you disable Access, anyone with the URL can edit — add your own auth first.
 
 ### Development
 
@@ -79,7 +83,11 @@ wrangler d1 execute course-tracker-db --remote --command "SELECT version, update
 | `src/worker.js` | Worker API — `GET /api/state` 讀取；`PUT /api/state` 寫入，以 `baseVersion` 做樂觀鎖 |
 | Cloudflare D1 | 單列資料表 `app_state(id=1, data, version, updated_at)`，整份狀態存成 JSON |
 
-沒有應用程式層的密碼；存取由 workers.dev 網域上的 Cloudflare Access 控管。若關閉 Access，任何拿到網址的人都能編輯 — 請先自行加上驗證。
+### 部署與存取控管
+
+網站部署在 **Cloudflare Workers**，並透過 **Cloudflare Zero Trust** 的 **One-time PIN**（Email 一次性驗證碼）設定，只有自己的 Email 能登入存取。設定教學請見 Medium 文章：https://medium.com/p/c2a900a1c699
+
+沒有應用程式層的密碼，Zero Trust 是唯一的防護。若關閉 Access，任何拿到網址的人都能編輯 — 請先自行加上驗證。
 
 ### 開發
 
