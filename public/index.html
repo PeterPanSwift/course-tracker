@@ -431,6 +431,10 @@ body::after {
     var t = new Date();
     return t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
   }
+  function nowHM() {
+    var t = new Date();
+    return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0');
+  }
   function weekdayName(d) { return ['日', '一', '二', '三', '四', '五', '六'][d.getDay()]; }
   function fmtDLabel(d) {
     return (d.getMonth() + 1) + '/' + d.getDate() + '（' + weekdayName(d) + '）';
@@ -461,6 +465,7 @@ body::after {
   function sortedSessions(course) {
     return course.sessions.slice().sort(function (a, b) {
       if (a.date !== b.date) return a.date < b.date ? -1 : 1;
+      if ((a.time || '') !== (b.time || '')) return (a.time || '') < (b.time || '') ? -1 : 1;
       return (a.created || '') < (b.created || '') ? -1 : 1;
     });
   }
@@ -584,7 +589,9 @@ body::after {
     var h = '<div class="editor">';
     if (opts.withDate) {
       h += '<div class="date-line"><label for="editor-date">上課日期</label>' +
-        '<input type="date" id="editor-date" value="' + esc(opts.dateValue) + '"></div>';
+        '<input type="date" id="editor-date" value="' + esc(opts.dateValue) + '">' +
+        '<label for="editor-time">時間</label>' +
+        '<input type="time" id="editor-time" value="' + esc(opts.timeValue || '') + '"></div>';
     }
     h += '<textarea id="editor-text" placeholder="' + esc(opts.placeholder) + '">' + esc(opts.text || '') + '</textarea>';
     h += '<div class="editor-actions">' +
@@ -736,7 +743,7 @@ body::after {
     h += '</div>';
     h += '<p class="course-meta">逐堂記錄（家教／內訓）・ 已記錄 ' + n + ' 堂' +
       (course.total ? ' ・ 預計 ' + course.total + ' 堂' : '') +
-      (n ? ' ・ 最近一堂 ' + esc(fmtDateLabel(list[n - 1].date)) : '') + '</p>';
+      (n ? ' ・ 最近一堂 ' + esc(fmtDateLabel(list[n - 1].date) + (list[n - 1].time ? ' ' + list[n - 1].time : '')) : '') + '</p>';
     if (course.total) {
       var pct = Math.min(100, Math.round(n / course.total * 100));
       h += '<div class="progress-row"><div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
@@ -750,7 +757,7 @@ body::after {
     h += '<ol class="weeks">';
     if (ui.editing && ui.editing.kind === 'new-session' && !readOnly) {
       h += '<li class="week-row current">' + editorHTML({
-        withDate: true, dateValue: todayISO(), text: '',
+        withDate: true, dateValue: todayISO(), timeValue: nowHM(), text: '',
         placeholder: '這堂教了什麼？例如：閉包與高階函式，帶學員實作購物車 demo',
         saveAction: 'save-new-session',
       }) + '</li>';
@@ -764,14 +771,14 @@ body::after {
       var isEditing = ui.editing && ui.editing.kind === 'session' && ui.editing.id === s.id;
       h += '<li class="week-row done' + (isLatest ? ' current' : '') + '">';
       h += '<button class="week-main" data-action="toggle-session" data-id="' + esc(s.id) + '"' + (readOnly ? ' disabled' : '') + '>';
-      h += '<span class="week-label">第 ' + (i + 1) + ' 堂<span class="week-dates">' + esc(fmtDateLabel(s.date)) + '</span></span>';
+      h += '<span class="week-label">第 ' + (i + 1) + ' 堂<span class="week-dates">' + esc(fmtDateLabel(s.date) + (s.time ? ' ' + s.time : '')) + '</span></span>';
       h += '<span class="week-text">' + esc(s.text) +
         (s.updated ? '<span class="week-updated">更新於 ' + esc(fmtUpdated(s.updated)) + '</span>' : '') + '</span>';
       h += '<span class="week-chipcell">' + (isLatest ? '<span class="chip now">最近一堂</span>' : '') + '</span>';
       h += '</button>';
       if (isEditing && !readOnly) {
         h += editorHTML({
-          withDate: true, dateValue: s.date, text: s.text,
+          withDate: true, dateValue: s.date, timeValue: s.time || '', text: s.text,
           placeholder: '這堂教了什麼？',
           saveAction: 'save-session', saveData: ' data-id="' + esc(s.id) + '"',
           deleteAction: 'delete-session', deleteData: ' data-id="' + esc(s.id) + '"',
@@ -928,10 +935,12 @@ body::after {
       if (!course) return;
       var ta2 = document.getElementById('editor-text');
       var di = document.getElementById('editor-date');
+      var ti = document.getElementById('editor-time');
       var text2 = ta2 ? ta2.value.trim() : '';
       var date2 = (di && di.value) || todayISO();
+      var time2 = (ti && ti.value) || '';
       if (!text2) { if (ta2) ta2.focus(); return; }
-      course.sessions.push({ id: uid(), date: date2, text: text2, updated: new Date().toISOString(), created: new Date().toISOString() });
+      course.sessions.push({ id: uid(), date: date2, time: time2, text: text2, updated: new Date().toISOString(), created: new Date().toISOString() });
       ui.editing = null;
       persist({ courseId: course.id, kind: 'new-session', date: date2, text: text2 });
     } else if (action === 'save-session') {
@@ -939,11 +948,13 @@ body::after {
       var s = getSession(course, btn.getAttribute('data-id'));
       var ta3 = document.getElementById('editor-text');
       var di3 = document.getElementById('editor-date');
+      var ti3 = document.getElementById('editor-time');
       var text3 = ta3 ? ta3.value.trim() : '';
       if (!s) return;
       if (!text3) { if (ta3) ta3.focus(); return; }
       s.text = text3;
       if (di3 && di3.value) s.date = di3.value;
+      s.time = (ti3 && ti3.value) || '';
       s.updated = new Date().toISOString();
       ui.editing = null;
       persist({ courseId: course.id, kind: 'session', sessionId: s.id, text: text3 });
