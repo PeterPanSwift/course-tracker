@@ -469,6 +469,15 @@ body::after {
       return (a.created || '') < (b.created || '') ? -1 : 1;
     });
   }
+  function lastWeeklyTime(course) {
+    var best = '';
+    var weeks = Object.keys(course.entries).map(Number).sort(function (a, b) { return a - b; });
+    for (var i = 0; i < weeks.length; i++) {
+      var e = course.entries[String(weeks[i])];
+      if (e && e.time) best = e.time;
+    }
+    return best;
+  }
   function getSession(course, id) {
     for (var i = 0; i < course.sessions.length; i++) {
       if (course.sessions[i].id === id) return course.sessions[i];
@@ -587,11 +596,15 @@ body::after {
 
   function editorHTML(opts) {
     var h = '<div class="editor">';
-    if (opts.withDate) {
-      h += '<div class="date-line"><label for="editor-date">上課日期</label>' +
-        '<input type="date" id="editor-date" value="' + esc(opts.dateValue) + '">' +
-        '<label for="editor-time">時間</label>' +
-        '<input type="time" id="editor-time" value="' + esc(opts.timeValue || '') + '"></div>';
+    if (opts.withDate || opts.withTime) {
+      h += '<div class="date-line">';
+      if (opts.withDate) {
+        h += '<label for="editor-date">上課日期</label>' +
+          '<input type="date" id="editor-date" value="' + esc(opts.dateValue) + '">';
+      }
+      h += '<label for="editor-time">' + (opts.withDate ? '時間' : '上課時間') + '</label>' +
+        '<input type="time" id="editor-time" value="' + esc(opts.timeValue || '') + '">';
+      h += '</div>';
     }
     h += '<textarea id="editor-text" placeholder="' + esc(opts.placeholder) + '">' + esc(opts.text || '') + '</textarea>';
     h += '<div class="editor-actions">' +
@@ -701,7 +714,7 @@ body::after {
 
       h += '<li class="week-row' + (isCurrent ? ' current' : '') + (hasText ? ' done' : '') + '" id="week-' + w + '">';
       h += '<button class="week-main" data-action="toggle-week" data-week="' + w + '"' + (readOnly ? ' disabled' : '') + '>';
-      h += '<span class="week-label">第 ' + w + ' 週<span class="week-dates">' + fmtDLabel(weekClassDate(course, w)) + '</span></span>';
+      h += '<span class="week-label">第 ' + w + ' 週<span class="week-dates">' + fmtDLabel(weekClassDate(course, w)) + esc(hasText && entry.time ? ' ' + entry.time : '') + '</span></span>';
       h += '<span class="week-text' + (hasText ? '' : ' empty') + '">' +
         (hasText ? esc(entry.text) : (readOnly ? '—' : '尚未記錄，點一下輸入本週教學進度')) +
         (hasText && entry.updated ? '<span class="week-updated">更新於 ' + esc(fmtUpdated(entry.updated)) + '</span>' : '') +
@@ -714,6 +727,8 @@ body::after {
       if (isEditing && !readOnly) {
         h += editorHTML({
           withDate: false,
+          withTime: true,
+          timeValue: (hasText && entry.time) ? entry.time : lastWeeklyTime(course),
           text: hasText ? entry.text : '',
           placeholder: '例如：Optional 與 guard let、TableView 基礎，完成作業二說明',
           saveAction: 'save-week', saveData: ' data-week="' + w + '"',
@@ -905,10 +920,11 @@ body::after {
     } else if (action === 'save-week') {
       var wk = +btn.getAttribute('data-week');
       var ta = document.getElementById('editor-text');
+      var tiw = document.getElementById('editor-time');
       var text = ta ? ta.value.trim() : '';
       if (!course) return;
       if (text) {
-        course.entries[String(wk)] = { text: text, updated: new Date().toISOString() };
+        course.entries[String(wk)] = { text: text, time: (tiw && tiw.value) || '', updated: new Date().toISOString() };
       } else {
         delete course.entries[String(wk)];
       }
