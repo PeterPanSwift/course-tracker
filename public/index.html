@@ -296,6 +296,39 @@ body::after {
   text-align: center; color: var(--muted); font-size: 12px;
   margin-top: 30px; letter-spacing: 0.06em;
 }
+/* ---- calendar ---- */
+.cal-head { display: flex; align-items: center; gap: 4px; padding: 20px 20px 14px; }
+.cal-head h2 {
+  font-family: "Noto Serif TC", serif; font-size: 19px; margin: 0 4px;
+  min-width: 7.5em; text-align: center; font-variant-numeric: tabular-nums;
+}
+.cal-head .spacer { flex: 1; }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 22px 14px; font-size: 12px; color: var(--muted); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ev-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; display: inline-block; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border-top: 1px solid var(--line); }
+.cal-dow { text-align: center; font-size: 12px; color: var(--muted); padding: 8px 0; border-bottom: 1px solid var(--line); }
+.cal-cell { min-height: 96px; border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 6px; min-width: 0; }
+.cal-cell:nth-child(7n) { border-right: none; }
+.cal-daynum { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.cal-cell.today { background: var(--accent-soft); }
+.cal-cell.today .cal-daynum { color: var(--accent); font-weight: 700; }
+.cal-ev {
+  display: flex; align-items: center; gap: 5px; width: 100%;
+  border: none; background: var(--surface2); color: var(--ink);
+  border-radius: 7px; padding: 3px 6px; margin-bottom: 3px;
+  font-family: inherit; font-size: 11.5px; line-height: 1.4; cursor: pointer; text-align: left;
+}
+.cal-ev:hover { background: var(--accent-soft); }
+.cal-ev:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cal-ev .ev-time { color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
+.cal-ev .ev-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 620px) {
+  .cal-cell { min-height: 64px; padding: 3px; }
+  .cal-ev { padding: 2px 4px; }
+  .cal-ev .ev-name { display: none; }
+  .cal-head { padding: 16px 12px 10px; }
+}
 .overlay {
   position: fixed; inset: 0; background: rgba(10, 18, 25, 0.45);
   backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px);
@@ -410,6 +443,8 @@ body::after {
     selected: null,
     editing: null,   // {kind:'week', week} | {kind:'session', id} | {kind:'new-session'}
     modal: null,     // {mode:'add'} | {mode:'edit', courseId}
+    view: 'courses', // 'courses' | 'calendar'
+    cal: null,       // [year, monthIndex] shown in the calendar
   };
 
   try {
@@ -646,11 +681,21 @@ body::after {
       var count = c.mode === 'session'
         ? (c.total ? recordedCount(c) + '/' + c.total + ' 堂' : recordedCount(c) + ' 堂')
         : recordedCount(c) + '/' + c.weeks;
-      h += '<button class="tab' + (course && c.id === course.id ? ' active' : '') + '" data-action="select" data-id="' + esc(c.id) + '">' +
+      h += '<button class="tab' + (ui.view !== 'calendar' && course && c.id === course.id ? ' active' : '') + '" data-action="select" data-id="' + esc(c.id) + '">' +
         esc(c.name) + '<span class="count">' + count + '</span></button>';
     }
+    h += '<button class="tab' + (ui.view === 'calendar' ? ' active' : '') + '" data-action="view-calendar">📅 月曆</button>';
     if (!readOnly) h += '<button class="tab-add" data-action="add-course">＋ 新增課程</button>';
     h += '</nav>';
+
+    if (ui.view === 'calendar') {
+      h += renderCalendar();
+      h += '<footer class="foot">❄️ 北極狐小助教，陪你記下每一堂課</footer>';
+      h += '</div>';
+      app.innerHTML = h;
+      if (ui.modal) renderModal();
+      return;
+    }
 
     if (!course) {
       h += '<div class="card"><div class="empty-state">' +
@@ -806,6 +851,100 @@ body::after {
     return h;
   }
 
+  /* ---------- calendar ---------- */
+  var EV_COLORS = ['#3E85A8', '#D97742', '#6FA05A', '#9A6FC0', '#C8698A', '#AD8F3C'];
+  function courseColor(i) { return EV_COLORS[i % EV_COLORS.length]; }
+
+  function calYM() {
+    if (!ui.cal) {
+      var t = new Date();
+      ui.cal = [t.getFullYear(), t.getMonth()];
+    }
+    return ui.cal;
+  }
+
+  function eventsForMonth(y, m) {
+    var map = {};
+    function add(day, ev) { (map[day] = map[day] || []).push(ev); }
+    for (var i = 0; i < state.courses.length; i++) {
+      var c = state.courses[i];
+      if (c.mode === 'session') {
+        for (var j = 0; j < c.sessions.length; j++) {
+          var s = c.sessions[j];
+          var d = parseDate(s.date);
+          if (d.getFullYear() === y && d.getMonth() === m) {
+            add(d.getDate(), { color: courseColor(i), time: s.time || '', name: c.name, courseId: c.id });
+          }
+        }
+      } else {
+        var fixed = lastWeeklyTime(c);
+        for (var w = 1; w <= c.weeks; w++) {
+          var dd = weekClassDate(c, w);
+          if (dd.getFullYear() === y && dd.getMonth() === m) {
+            var e = c.entries[String(w)];
+            add(dd.getDate(), { color: courseColor(i), time: (e && e.time) || fixed || '', name: c.name, courseId: c.id, week: w });
+          }
+        }
+      }
+    }
+    for (var k in map) {
+      map[k].sort(function (a, b) {
+        var ta = a.time || '99', tb = b.time || '99';
+        if (ta !== tb) return ta < tb ? -1 : 1;
+        return a.name < b.name ? -1 : 1;
+      });
+    }
+    return map;
+  }
+
+  function renderCalendar() {
+    var ym = calYM(), y = ym[0], m = ym[1];
+    var t = new Date();
+    var isThisMonth = t.getFullYear() === y && t.getMonth() === m;
+    var startDow = new Date(y, m, 1).getDay();
+    var days = new Date(y, m + 1, 0).getDate();
+    var evs = eventsForMonth(y, m);
+
+    var h = '<section class="card">';
+    h += '<div class="cal-head">' +
+      '<button class="btn subtle" data-action="cal-prev" aria-label="上個月">‹</button>' +
+      '<h2>' + y + ' 年 ' + (m + 1) + ' 月</h2>' +
+      '<button class="btn subtle" data-action="cal-next" aria-label="下個月">›</button>' +
+      '<span class="spacer"></span>' +
+      (isThisMonth ? '' : '<button class="btn subtle" data-action="cal-today">回到本月</button>') +
+      '</div>';
+
+    if (state.courses.length) {
+      h += '<div class="cal-legend">';
+      for (var i = 0; i < state.courses.length; i++) {
+        h += '<span><span class="ev-dot" style="background:' + courseColor(i) + '"></span>' + esc(state.courses[i].name) + '</span>';
+      }
+      h += '</div>';
+    }
+
+    h += '<div class="cal-grid">';
+    var dows = ['日', '一', '二', '三', '四', '五', '六'];
+    for (var d0 = 0; d0 < 7; d0++) h += '<div class="cal-dow">' + dows[d0] + '</div>';
+    for (var b = 0; b < startDow; b++) h += '<div class="cal-cell"></div>';
+    for (var day = 1; day <= days; day++) {
+      h += '<div class="cal-cell' + (isThisMonth && t.getDate() === day ? ' today' : '') + '">' +
+        '<div class="cal-daynum">' + day + '</div>';
+      var list = evs[day] || [];
+      for (var e2 = 0; e2 < list.length; e2++) {
+        var ev = list[e2];
+        h += '<button class="cal-ev" data-action="cal-ev" data-course="' + esc(ev.courseId) + '"' +
+          (ev.week ? ' data-week="' + ev.week + '"' : '') +
+          ' title="' + esc(ev.name + (ev.time ? ' ' + ev.time : '') + (ev.week ? '（第 ' + ev.week + ' 週）' : '')) + '">' +
+          '<span class="ev-dot" style="background:' + ev.color + '"></span>' +
+          (ev.time ? '<span class="ev-time">' + esc(ev.time) + '</span>' : '') +
+          '<span class="ev-name">' + esc(ev.name) + '</span></button>';
+      }
+      h += '</div>';
+    }
+    h += '</div></section>';
+    return h;
+  }
+
   function renderModal() {
     var m = ui.modal;
     var editing = m.mode === 'edit' ? getCourse(m.courseId) : null;
@@ -887,8 +1026,33 @@ body::after {
     } else if (action === 'select') {
       ui.selected = btn.getAttribute('data-id');
       ui.editing = null;
+      ui.view = 'courses';
       try { localStorage.setItem(LS_SEL, ui.selected); } catch (err) {}
       render();
+    } else if (action === 'view-calendar') {
+      ui.view = 'calendar';
+      ui.editing = null;
+      render();
+    } else if (action === 'cal-prev' || action === 'cal-next') {
+      var ym = calYM();
+      var nm = ym[1] + (action === 'cal-next' ? 1 : -1);
+      ui.cal = [ym[0] + Math.floor(nm / 12), ((nm % 12) + 12) % 12];
+      render();
+    } else if (action === 'cal-today') {
+      var tNow = new Date();
+      ui.cal = [tNow.getFullYear(), tNow.getMonth()];
+      render();
+    } else if (action === 'cal-ev') {
+      ui.selected = btn.getAttribute('data-course');
+      ui.view = 'courses';
+      ui.editing = null;
+      try { localStorage.setItem(LS_SEL, ui.selected); } catch (err) {}
+      var wkAttr = btn.getAttribute('data-week');
+      render();
+      if (wkAttr) {
+        var wkRow = document.getElementById('week-' + wkAttr);
+        if (wkRow) wkRow.scrollIntoView({ block: 'center' });
+      }
     } else if (action === 'add-course') {
       if (readOnly) return;
       ui.modal = { mode: 'add' };
